@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cricket Analysis</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #edf2f7;
+    padding: 25px;
+}
+.container {
+    max-width: 1100px;
+    margin: auto;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+}
+h1 { color: #1d4ed8; text-align: center; }
+input {
+    padding: 11px;
+    margin: 5px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    background: #2563eb;
+    cursor: pointer;
+    margin: 3px;
+}
+.edit { background: green; }
+.delete { background: red; }
+.clear { background: gray; }
+.cards {
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 12px;
+}
+.card {
+    background: #dbeafe;
+    padding: 15px;
+    text-align: center;
+    border-radius: 8px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+td, th {
+    padding: 12px;
+    border: 1px solid #ddd;
+    text-align: center;
+}
+th { background: #1d4ed8; color: white; }
+#message { color: green; font-weight: bold; }
+
+@media(max-width:700px) {
+    .cards { grid-template-columns: repeat(2,1fr); }
+    table { font-size: 11px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🏏 Cricket Player Analysis System</h1>
+
+<h2>Player Details</h2>
+
+<input type="hidden" id="id">
+
+<input id="name" placeholder="Player Name">
+<input id="country" placeholder="Country">
+<input id="matches" type="number" min="0" placeholder="Matches">
+<input id="runs" type="number" min="0" placeholder="Runs">
+<input id="wickets" type="number" min="0" placeholder="Wickets">
+
+<br>
+
+<button onclick="savePlayer()">Add / Update Player</button>
+<button class="clear" onclick="clearForm()">Clear</button>
+
+<p id="message"></p>
+
+<h2>Cricket Analysis</h2>
+
+<div class="cards">
+
+<div class="card">
+<h3>Total Players</h3>
+<h2 id="totalPlayers">0</h2>
+</div>
+
+<div class="card">
+<h3>Total Matches</h3>
+<h2 id="totalMatches">0</h2>
+</div>
+
+<div class="card">
+<h3>Total Runs</h3>
+<h2 id="totalRuns">0</h2>
+</div>
+
+<div class="card">
+<h3>Total Wickets</h3>
+<h2 id="totalWickets">0</h2>
+</div>
+
+</div>
+
+<h2>Player Records</h2>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Country</th>
+<th>Matches</th>
+<th>Runs</th>
+<th>Wickets</th>
+<th>Average</th>
+<th>Actions</th>
+</tr>
+</thead>
+
+<tbody id="playerTable"></tbody>
+</table>
+
+</div>
+
+<script>
+
+// READ
+async function loadPlayers() {
+    const response = await fetch('/players');
+    const players = await response.json();
+
+    const table = document.getElementById('playerTable');
+    table.innerHTML = '';
+
+    players.forEach(p => {
+        const row = document.createElement('tr');
+
+        [
+            p.id, p.player_name, p.country,
+            p.matches, p.runs, p.wickets,
+            Number(p.batting_average).toFixed(2)
+        ].forEach(value => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement('td');
+
+        const editBtn = document.createElement('button');
+        editBtn.textContent = 'Edit';
+        editBtn.className = 'edit';
+        editBtn.onclick = () => editPlayer(p);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.className = 'delete';
+        deleteBtn.onclick = () => deletePlayer(p.id);
+
+        actionCell.append(editBtn, deleteBtn);
+        row.appendChild(actionCell);
+        table.appendChild(row);
+    });
+
+    loadAnalysis();
+}
+
+// CREATE AND UPDATE
+async function savePlayer() {
+    const id = document.getElementById('id').value;
+
+    const player = {
+        player_name: document.getElementById('name').value.trim(),
+        country: document.getElementById('country').value.trim(),
+        matches: Number(document.getElementById('matches').value),
+        runs: Number(document.getElementById('runs').value),
+        wickets: Number(document.getElementById('wickets').value)
+    };
+
+    if (!player.player_name || !player.country ||
+        !Number.isInteger(player.matches) || player.matches < 0 ||
+        !Number.isInteger(player.runs) || player.runs < 0 ||
+        !Number.isInteger(player.wickets) || player.wickets < 0 ||
+        !document.getElementById('matches').value ||
+        !document.getElementById('runs').value ||
+        !document.getElementById('wickets').value) {
+        alert('Enter valid player details');
+        return;
+    }
+
+    const response = await fetch(
+        id ? `/players/${id}` : '/players',
+        {
+            method: id ? 'PUT' : 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(player)
+        }
+    );
+
+    const result = await response.json();
+
+    document.getElementById('message').textContent =
+        result.message || 'Operation failed';
+
+    if (!response.ok) return;
+
+    clearForm();
+    loadPlayers();
+}
+
+// EDIT
+function editPlayer(p) {
+    document.getElementById('id').value = p.id;
+    document.getElementById('name').value = p.player_name;
+    document.getElementById('country').value = p.country;
+    document.getElementById('matches').value = p.matches;
+    document.getElementById('runs').value = p.runs;
+    document.getElementById('wickets').value = p.wickets;
+
+    document.getElementById('message').textContent =
+        'Editing player: ' + p.player_name;
+}
+
+// DELETE
+async function deletePlayer(id) {
+    if (!confirm('Are you sure you want to delete this player?')) return;
+
+    const response = await fetch('/players/' + id, {
+        method: 'DELETE'
+    });
+
+    const result = await response.json();
+
+    document.getElementById('message').textContent =
+        result.message || 'Delete failed';
+
+    if (response.ok) {
+        clearForm();
+        loadPlayers();
+    }
+}
+
+// ANALYSIS
+async function loadAnalysis() {
+    const response = await fetch('/analysis');
+    const a = await response.json();
+
+    document.getElementById('totalPlayers').textContent =
+        a.total_players;
+
+    document.getElementById('totalMatches').textContent =
+        a.total_matches;
+
+    document.getElementById('totalRuns').textContent =
+        a.total_runs;
+
+    document.getElementById('totalWickets').textContent =
+        a.total_wickets;
+}
+
+// CLEAR
+function clearForm() {
+    ['id','name','country','matches','runs','wickets']
+        .forEach(id => document.getElementById(id).value = '');
+
+    document.getElementById('message').textContent = '';
+}
+
+// INITIAL LOAD
+loadPlayers();
+
+</script>
+
+</body>
+</html>
